@@ -148,7 +148,8 @@ public class CharFile : IDisposable
     static void CheckSha(byte[] data, JToken expected, string member, string label)
     {
         string want = expected?.ToString();
-        if (!string.IsNullOrEmpty(want) && !Convert.ToHexString(SHA256.HashData(data)).Equals(want, StringComparison.OrdinalIgnoreCase))
+        // omnichar-sdk always writes a checksum, so a missing one is treated as damage rather than skipped.
+        if (string.IsNullOrEmpty(want) || !Convert.ToHexString(SHA256.HashData(data)).Equals(want, StringComparison.OrdinalIgnoreCase))
         {
             throw new SwarmUserErrorException($"{label} is damaged: '{member}' does not match its checksum.");
         }

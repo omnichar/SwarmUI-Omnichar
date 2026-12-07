@@ -80,7 +80,8 @@ The Comfy Workflow tab's generated workflow shows the same thing, built from sto
 | Anything else | Description only | 0 | No |
 
 On Kontext and Qwen Edit, an init image you are editing stays image 1 and the character fills the
-remaining slots. If Swarm does not recognise a Kontext or Qwen Edit file, set its architecture with
+remaining slots. With a mask, Swarm references the masked region instead, so the character goes in
+as text only. If Swarm does not recognise a Kontext or Qwen Edit file, set its architecture with
 **Edit Metadata** on the model.
 
 ### Test results
@@ -111,7 +112,7 @@ the left.
 
 **Your images keep their numbers.** A dog photo dropped into the prompt stays Image 1, and the
 character becomes Images 2 and 3: `she walks the dog from Image 1 through a city park in autumn`.
-Klein drew the dog twice at this seed; the numbering held on both models.
+Klein drew the dog twice at this seed; the numbering held on klein and Qwen Edit Plus.
 
 <img width="900" alt="A user image kept as Image 1 next to the character" src="docs/results-numbering.jpg" />
 
@@ -152,7 +153,8 @@ picker alongside the character.
 - Only top-level files in `Models/characters` can be picked, and nothing in a `.char` can name a
   path. The extension turns angle brackets in a character's name or description into parentheses,
   so a file cannot inject Swarm prompt syntax such as `<lora:...>`.
-- The extension makes no network calls. Installing the builder runs `pip` once, on request.
+- Generating with a character makes no network calls. The only download is the one-time builder
+  install, which runs `pip` when you click it.
 - Swarm checks each upload to the Characters tab by its file signature, then Pillow decodes it and
   refuses anything over 64 megapixels. Swarm names every file it writes.
 

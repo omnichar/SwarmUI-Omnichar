@@ -3,6 +3,7 @@ using SwarmUI.Media;
 using SwarmUI.Text2Image;
 using SwarmUI.Utils;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace Omnichar.Swarm;
 
@@ -59,14 +60,16 @@ public static class CharacterRouting
         }
         Family family = FamilyOf(input.Get(T2IParamTypes.Model));
         List<Image> images = [.. input.Get(T2IParamTypes.PromptImages, [])];
+        // A masked edit uses Swarm's cropped mask region as its reference, which PromptImages would replace, so the character goes in as text only.
+        bool maskedEdit = family.EditsInitImage && images.Count == 0 && input.TryGet(T2IParamTypes.MaskImage, out Image mask) && mask is not null;
         // On an edit model the init image is the picture being edited; once PromptImages exist Swarm stops using it as a reference, so it goes first explicitly.
-        if (family.EditsInitImage && images.Count == 0 && input.TryGet(T2IParamTypes.InitImage, out Image init) && init is not null)
+        if (family.EditsInitImage && !maskedEdit && images.Count == 0 && input.TryGet(T2IParamTypes.InitImage, out Image init) && init is not null)
         {
             images.Add(init);
         }
         int userImages = images.Count;
         List<CharFile.Reference> refs = [];
-        if (input.Get(CharacterParams.References, "Auto") == "Auto" && family.MaxImages > 0)
+        if (input.Get(CharacterParams.References, "Auto") == "Auto" && family.MaxImages > 0 && !maskedEdit)
         {
             int room = family.MaxImages - userImages;
             int cap = input.Get(CharacterParams.MaxReferences, 0);
@@ -90,7 +93,7 @@ public static class CharacterRouting
         string name = Unbracket(character.Name);
         string description = Unbracket(character.Description);
         string prefix = CharacterPrompt.Prefix(name, description, [.. refs.Select(r => r.Role)], userImages + 1);
-        input.Set(T2IParamTypes.Prompt, prefix + input.Get(T2IParamTypes.Prompt, ""));
+        input.Set(T2IParamTypes.Prompt, prefix + StripPrefix(input.Get(T2IParamTypes.Prompt, ""), name, description));
         string lora = input.Get(CharacterParams.UseLora, "Auto") == "Auto" ? AddLora(input, character, family) : null;
         input.ExtraMeta[AppliedKey] = fileName;
         input.ExtraMeta["omnichar_references"] = refs.Count;
@@ -98,6 +101,21 @@ public static class CharacterRouting
         {
             input.ExtraMeta["omnichar_lora"] = lora;
         }
+    }
+
+    /// <summary>Reused parameters carry the prompt this extension already prefixed, so an earlier prefix for the same character is removed before the new one goes on.</summary>
+    static string StripPrefix(string prompt, string name, string description)
+    {
+        string bare = CharacterPrompt.Prefix(name, description, [], 1);
+        string ordinal = CharacterPrompt.Prefix(name, description, ["face"], 1);
+        string tail = Regex.Escape(ordinal[$"Image 1 shows ".Length..]);
+        Regex earlier = new($"^(?:Images? \\d+(?:, \\d+)*(?: and \\d+)? shows? {tail}" + (bare.Length > 0 ? $"|{Regex.Escape(bare)}" : "") + ")");
+        string stripped = prompt;
+        for (Match m = earlier.Match(stripped); m.Success && m.Length > 0; m = earlier.Match(stripped))
+        {
+            stripped = stripped[m.Length..];
+        }
+        return stripped;
     }
 
     static string Unbracket(string text)
@@ -120,7 +138,7 @@ public static class CharacterRouting
             return null;
         }
         // The checksum names the unpacked file, so anything but 64 hex digits could steer the path.
-        if (!System.Text.RegularExpressions.Regex.IsMatch(payload.Sha256, "^[0-9a-fA-F]{64}$"))
+        if (!Regex.IsMatch(payload.Sha256, "^[0-9a-fA-F]{64}$"))
         {
             Logs.Warning($"[Omnichar] {character.FileName}'s {arch} LoRA has no valid checksum, so it is not applied.");
             return null;
@@ -152,6 +170,11 @@ public static class CharacterRouting
             strength = payload.Strength;
         }
         List<string> loras = [.. input.Get(T2IParamTypes.Loras, [])];
+        if (loras.Contains(name))
+        {
+            // Already there from reused parameters; the saved weight is the one the user last ran with.
+            return name;
+        }
         List<string> weights = [.. input.Get(T2IParamTypes.LoraWeights, [])];
         while (weights.Count < loras.Count)
         {
