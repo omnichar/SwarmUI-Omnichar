@@ -5,8 +5,8 @@
 **The same character in every image, from a `.char` file, using SwarmUI's own features.**
 
 Pick a character on the Generate tab and Swarm sends its reference images as prompt images, puts
-its description in your prompt, and applies its LoRA. No custom ComfyUI nodes, no account, nothing
-uploaded: it all runs on your GPU, for free.
+its description in your prompt, and applies its LoRA. It runs on your GPU for free, needs no custom
+ComfyUI nodes or account, and uploads nothing.
 
 [![License: MIT][license-shield]][license-url]
 [![SwarmUI extension][swarm-shield]][swarm-url]
@@ -55,16 +55,16 @@ else to install to use characters.
 Before Swarm builds the workflow, the extension reads the `.char` and fills in ordinary Swarm
 parameters:
 
-- **Prompt images**: the character's references are added after any images you dropped into the
-  prompt yourself, so your images keep their numbers. Swarm's workflow turns them into references
+- **Prompt images**: the character's references go after any images you dropped into the prompt
+  yourself, so your images keep their numbers. Swarm's workflow turns them into references
   the same way it does for images you add by hand.
 - **Prompt**: a line naming those positions goes in front of your prompt, for example
   `Images 2 and 3 show Mira, the same character in every image.`, followed by the description. The
   numbering starts after your own images. The text matches `omnichar-sdk` byte for byte; see
   [tests](tests/CharacterPromptCheck).
-- **LoRA**: if the character carries a LoRA for this model family, it is unpacked once into
-  `Models/Lora/Omnichar/characters/` (checksum verified) and added to Swarm's LoRA list next to any
-  LoRAs you picked.
+- **LoRA**: if the character carries a LoRA for this model family, the extension unpacks it once
+  into `Models/Lora/Omnichar/characters/`, verifies its checksum, and adds it to Swarm's LoRA list
+  next to any LoRAs you picked.
 
 The Comfy Workflow tab's generated workflow shows the same thing, built from stock nodes.
 
@@ -131,7 +131,7 @@ Klein drew the dog twice at this seed; the numbering held on both models.
 5. **Create**, then **Use on Generate tab** to switch over with the character selected.
 
 The tab needs the `omnichar_create_character` permission, which power users have by default.
-Characters made here hold references and a description. A LoRA can be applied from Swarm's LoRA
+Characters made here hold references and a description. You can add a LoRA from Swarm's LoRA
 picker alongside the character.
 
 ## Limits
@@ -150,11 +150,11 @@ picker alongside the character.
   compression ratio, no symbolic links, no nested archives, and a capped manifest. References and
   the LoRA are checked against the checksums in the manifest.
 - Only top-level files in `Models/characters` can be picked, and nothing in a `.char` can name a
-  path. Angle brackets in a character's name or description are neutralised, so a file cannot
-  inject Swarm prompt syntax such as `<lora:...>`.
+  path. The extension turns angle brackets in a character's name or description into parentheses,
+  so a file cannot inject Swarm prompt syntax such as `<lora:...>`.
 - The extension makes no network calls. Installing the builder runs `pip` once, on request.
-- Uploads to the Characters tab are checked by file signature in Swarm, then decoded by Pillow,
-  which refuses anything over 64 megapixels. Swarm names every file it writes.
+- Swarm checks each upload to the Characters tab by its file signature, then Pillow decodes it and
+  refuses anything over 64 megapixels. Swarm names every file it writes.
 
 ## License
 
