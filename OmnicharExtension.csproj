@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+    <PropertyGroup>
+        <AssemblyName>OmnicharExtension</AssemblyName>
+        <RootNamespace>Omnichar.Swarm</RootNamespace>
+    </PropertyGroup>
+    <Import Project="../../SwarmUI.extension.props" />
+</Project>
