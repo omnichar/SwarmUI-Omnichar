@@ -8,6 +8,8 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="../../CharacterPrompt.cs" />
+        <Compile Include="../../CharFingerprint.cs" />
+        <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <None Include="fixtures/*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
     </ItemGroup>
 </Project>

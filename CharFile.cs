@@ -26,7 +26,7 @@ public class CharFile : IDisposable
 
     public record class Reference(string Role, byte[] Bytes);
 
-    public record class LoraPayload(string Arch, string Member, string Sha256, double Strength);
+    public record class LoraPayload(string Arch, string Member, string Sha256, double Strength, string Base);
 
     public readonly string FileName;
 
@@ -181,7 +181,7 @@ public class CharFile : IDisposable
         }
     }
 
-    /// <summary>The original references in manifest order, which is the order a prompt's numbers refer to.</summary>
+    /// <summary>Every reference in manifest order, which is the order a prompt's numbers refer to.</summary>
     public List<Reference> References()
     {
         List<Reference> refs = [];
@@ -235,8 +235,10 @@ public class CharFile : IDisposable
             return null;
         }
         double strength = entry["strength"]?.Type is JTokenType.Float or JTokenType.Integer ? entry["strength"].Value<double>() : 1.0;
-        return new(arch, member, files[0]["sha256"]?.ToString() ?? "", strength);
+        return new(arch, member, files[0]["sha256"]?.ToString() ?? "", strength, entry["base"]?.ToString() ?? "");
     }
+
+    public bool LoraIsCurrent(string arch) => CharFingerprint.LoraIsCurrent(Manifest, arch);
 
     /// <summary>Streams a LoRA payload to disk, checking its size and checksum before the file is moved into place.</summary>
     public void ExtractLora(LoraPayload lora, string target)

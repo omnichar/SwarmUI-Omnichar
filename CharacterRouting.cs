@@ -10,13 +10,16 @@ namespace Omnichar.Swarm;
 /// <summary>Applies a character through Swarm's own features: prompt text, PromptImages and the LoRA list. No custom ComfyUI nodes.</summary>
 public static class CharacterRouting
 {
-    /// <summary>How a model family takes references, and which character LoRAs fit it.</summary>
-    public record class Family(string Label, int MaxImages, string[] LoraArchs, bool EditsInitImage);
+    /// <summary>How a model family takes references, and which character LoRAs fit it; LoraBase must appear in the LoRA's recorded base when one is recorded.</summary>
+    public record class Family(string Label, int MaxImages, string[] LoraArchs, bool EditsInitImage, string LoraBase = null);
 
     /// <summary>Under Models/Lora, where a character's LoRA is unpacked so Swarm's LoRA loader can use it.</summary>
     public const string LoraSubfolder = "Omnichar/characters";
 
     const string AppliedKey = "omnichar_character";
+
+    /// <summary>"flux2-klein" is what Omnichar writes; "flux2" is the trainer's own arch name, which a hand-filed LoRA can carry.</summary>
+    static readonly string[] FluxTwoLoras = ["flux2-klein", "flux2"];
 
     static readonly object ExtractLock = new();
 
@@ -33,15 +36,19 @@ public static class CharacterRouting
         string compat = model?.ModelClass?.CompatClass?.ID ?? "";
         return compat switch
         {
-            "flux-2-klein-4b" => new("FLUX.2 klein 4B", 4, ["flux2-klein", "flux2"], false),
-            "flux-2-klein-9b" => new("FLUX.2 klein 9B", 4, ["flux2-klein-9b"], false),
-            "flux-2" => new("FLUX.2 dev", 4, ["flux2-dev"], false),
+            // Omnichar files every FLUX.2 LoRA under one key and records the base it trained on, and a 4B LoRA on 9B degrades silently.
+            "flux-2-klein-4b" => new("FLUX.2 klein 4B", 4, FluxTwoLoras, false, "4b"),
+            "flux-2-klein-9b" => new("FLUX.2 klein 9B", 4, FluxTwoLoras, false, "9b"),
+            "flux-2" => new("FLUX.2 dev", 4, FluxTwoLoras, false, "dev"),
             // Qwen Image Edit Plus encodes up to three images with the prompt; plain Edit only reads the first.
             _ when clazz.StartsWith("qwen-image-edit-plus") => new("Qwen Image Edit Plus", 3, [], true),
             _ when clazz.StartsWith("qwen-image-edit") => new("Qwen Image Edit", 1, [], true),
             _ when clazz.EndsWith("/kontext") => new("Flux.1 Kontext", 2, [], true),
+            "flux-1" => new("Flux.1", 0, ["flux1"], false),
             "krea-2" => new("Krea 2", 0, ["krea2"], false),
             "z-image" => new("Z-Image", 0, ["z-image"], false),
+            "moss-image" => new("MOSS Image", 0, ["moss-image"], false),
+            "minimax-h3" or "minimax-h3-image" => new("MiniMax H3", 0, ["minimax-h3"], false),
             _ => new(compat, 0, [], false)
         };
     }
@@ -131,12 +138,33 @@ public static class CharacterRouting
     /// <summary>Unpacks the LoRA for this family once, registers it with Swarm's LoRA list, and adds it to this generation.</summary>
     static string AddLora(T2IParamInput input, CharFile character, Family family)
     {
-        string arch = character.LoraArchs().FirstOrDefault(family.LoraArchs.Contains);
-        CharFile.LoraPayload payload = arch is null ? null : character.Lora(arch);
+        List<string> carried = character.LoraArchs();
+        CharFile.LoraPayload payload = null;
+        foreach (string candidate in family.LoraArchs.Where(carried.Contains))
+        {
+            CharFile.LoraPayload lora = character.Lora(candidate);
+            if (lora is null)
+            {
+                continue;
+            }
+            if (!character.LoraIsCurrent(candidate))
+            {
+                Logs.Warning($"[Omnichar] {character.FileName}'s {candidate} LoRA was trained for other references or by an older Omnichar, so it is not applied.");
+                continue;
+            }
+            if (family.LoraBase is not null && lora.Base.Length > 0 && !lora.Base.ToLowerInvariant().Contains(family.LoraBase))
+            {
+                Logs.Warning($"[Omnichar] {character.FileName}'s {candidate} LoRA was trained on {string.Concat(lora.Base.Where(c => !char.IsControl(c)).Take(120))}, not {family.Label}, so it is not applied.");
+                continue;
+            }
+            payload = lora;
+            break;
+        }
         if (payload is null)
         {
             return null;
         }
+        string arch = payload.Arch;
         // The checksum names the unpacked file, so anything but 64 hex digits could steer the path.
         if (!Regex.IsMatch(payload.Sha256, "^[0-9a-fA-F]{64}$"))
         {

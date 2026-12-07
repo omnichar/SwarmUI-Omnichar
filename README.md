@@ -64,7 +64,8 @@ parameters:
   [tests](tests/CharacterPromptCheck).
 - **LoRA**: if the character carries a LoRA for this model family, the extension unpacks it once
   into `Models/Lora/Omnichar/characters/`, verifies its checksum, and adds it to Swarm's LoRA list
-  next to any LoRAs you picked.
+  next to any LoRAs you picked. As in Omnichar Studio, a LoRA trained before the character's
+  references changed is skipped, and so is a FLUX.2 LoRA trained on a different size.
 
 The Comfy Workflow tab's generated workflow shows the same thing, built from stock nodes.
 
@@ -72,11 +73,12 @@ The Comfy Workflow tab's generated workflow shows the same thing, built from sto
 
 | Model family | References | Max images (yours + character's) | Character LoRA |
 | --- | --- | --- | --- |
-| FLUX.2 dev, klein 4B, klein 9B | Reference latents | 4 | When the file has one for that model |
+| FLUX.2 dev, klein 4B, klein 9B | Reference latents | 4 | When the file has one trained on that size |
 | Qwen Image Edit Plus (2509) | Image-edit text encoder + reference latents | 3 | No |
 | Qwen Image Edit | Image-edit text encoder | 1 | No |
 | Flux.1 Kontext dev | Reference latents | 2 | No |
-| Krea 2, Z-Image | Description only | 0 | When the file has one for that model |
+| Flux.1 dev | Description only | 0 | When the file has one for that model |
+| Krea 2, Z-Image, MOSS Image, MiniMax H3 | Description only | 0 | When the file has one for that model |
 | Anything else | Description only | 0 | No |
 
 On Kontext and Qwen Edit, an init image you are editing stays image 1 and the character fills the

@@ -1,4 +1,4 @@
-// Pins CharacterPrompt to omnichar-sdk: prompt_golden.json is the SDK's own fixture, roles_golden.json is generated from its allocate_roles and fit_roles.
+// Pins CharacterPrompt and CharFingerprint to omnichar-sdk: prompt_golden.json is the SDK's own fixture; the others are generated from its functions.
 using System.Text.Json;
 using Omnichar.Swarm;
 
@@ -44,5 +44,10 @@ foreach (JsonElement c in roleCases.GetProperty("fit").EnumerateArray())
     Expect(got.SequenceEqual(want), $"fit {c}");
 }
 
+foreach (Newtonsoft.Json.Linq.JToken c in Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(dir, "fingerprint_golden.json"))))
+{
+    string got = CharFingerprint.RefsFingerprint((Newtonsoft.Json.Linq.JArray)c["refs"], (Newtonsoft.Json.Linq.JObject)c["policy"]);
+    Expect(got == c["out"].ToString(), $"fingerprint {c["policy"].ToString(Newtonsoft.Json.Formatting.None)} refs={c["refs"].Count()}: {got}");
+}
 Console.WriteLine($"{checks - failures}/{checks} checks match omnichar-sdk");
 return failures == 0 ? 0 : 1;
