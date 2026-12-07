@@ -1,0 +1,55 @@
+<div class="omnichar-tab" id="omnichar_creator">
+    <section class="omnichar-card">
+        <h3>Create a character</h3>
+        <p class="omnichar-hint">Builds a <code>.char</code> from a few reference images and a description, and saves it to <code>Models/characters</code>. Pick it afterwards in the Generate tab's Omnichar Character group.</p>
+        <div class="omnichar-grid">
+            <label>Name <input type="text" id="omnichar_char_name" maxlength="80" placeholder="Mira"></label>
+            <label>Reference size
+                <select id="omnichar_char_resolution">
+                    <option value="512" selected>512 (recommended)</option>
+                    <option value="768">768</option>
+                    <option value="1024">1024</option>
+                    <option value="0">Each model's own size</option>
+                </select>
+            </label>
+        </div>
+        <label class="omnichar-block">Description
+            <textarea id="omnichar_char_description" maxlength="4000" rows="3" placeholder="A woman in her late twenties with a copper-red bob, freckles and green eyes, wearing a mustard raincoat over a navy sweater."></textarea>
+        </label>
+        <p class="omnichar-hint">Every model reads the description and a LoRA binds to it, so describe what stays the same: face, hair, build, signature clothes.</p>
+    </section>
+
+    <section class="omnichar-card">
+        <h4>References</h4>
+        <p class="omnichar-hint">Up to 3 per role, PNG, JPEG or WebP. Face references carry the identity; add body and outfit shots for build and clothes. Order is kept: face first, then body, then outfit.</p>
+        <div class="omnichar-roles">
+            <div class="omnichar-role" data-role="face">
+                <b>Face</b>
+                <input type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="omnicharCreator.addFiles('face', this)">
+                <div class="omnichar-thumbs" id="omnichar_thumbs_face"></div>
+            </div>
+            <div class="omnichar-role" data-role="body">
+                <b>Body</b>
+                <input type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="omnicharCreator.addFiles('body', this)">
+                <div class="omnichar-thumbs" id="omnichar_thumbs_body"></div>
+            </div>
+            <div class="omnichar-role" data-role="cloth">
+                <b>Outfit</b>
+                <input type="file" accept="image/png,image/jpeg,image/webp" multiple onchange="omnicharCreator.addFiles('cloth', this)">
+                <div class="omnichar-thumbs" id="omnichar_thumbs_cloth"></div>
+            </div>
+        </div>
+        <div class="omnichar-row">
+            <label><input type="checkbox" id="omnichar_char_overwrite"> Overwrite a character with the same name</label>
+        </div>
+        <div class="omnichar-row">
+            <button class="basic-button omnichar-primary" id="omnichar_char_create" onclick="omnicharCreator.create()">Create character</button>
+            <span id="omnichar_char_status" class="omnichar-hint"></span>
+        </div>
+    </section>
+
+    <section class="omnichar-card">
+        <h4>Your characters</h4>
+        <div id="omnichar_char_list"></div>
+    </section>
+</div>

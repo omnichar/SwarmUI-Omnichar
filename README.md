@@ -4,9 +4,9 @@
 
 **Consistent `.char` characters and LoRA training inside SwarmUI.**
 
-Official Omnichar extension for [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI). Pick a
-character on the Generate tab and get the same person in every image, or train a LoRA on your own
-GPU from a new Trainer tab. Reference images currently go to FLUX.2 dev and klein 9B / 4B, and the
+Official Omnichar extension for [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI). Create a
+character from a few photos, pick it on the Generate tab and get the same person in every image, or
+train a LoRA on your own GPU from a new Trainer tab. Reference images currently go to FLUX.2 dev and klein 9B / 4B, and the
 trainer covers Z-Image, FLUX.2 klein and Krea 2.
 
 [**Install**](#installation) ·
@@ -38,13 +38,14 @@ trainer covers Z-Image, FLUX.2 klein and Krea 2.
 [reddit-url]: https://www.reddit.com/r/omnichar/
 
 A `.char` holds a character's reference images, its locked description, and often a trained LoRA.
-Build one in [Omnichar Studio](https://omnichar.org) on your own GPU, in
-[Omnichar Cloud](https://cloud.omnichar.org), or with the
-[ComfyUI nodes](https://github.com/omnichar/ComfyUI-Omnichar). This extension lets Swarm use it.
+Build one right here in the Omnichar Characters tab, in [Omnichar Studio](https://omnichar.org) on
+your own GPU, in [Omnichar Cloud](https://cloud.omnichar.org), or with the
+[ComfyUI nodes](https://github.com/omnichar/ComfyUI-Omnichar). Every one of them works in Swarm.
 Everything runs locally. There is no account, and nothing is uploaded.
 
 ## Features
 
+- **Create Characters**: Build a `.char` from face, body and outfit photos plus a description
 - **Character Picker**: Choose a `.char` from a dropdown on the Generate tab
 - **Locked Description**: The character's description goes into your prompt
 - **Reference Images**: Sent as reference latents on FLUX.2, in the order the prompt addresses them
@@ -77,9 +78,40 @@ Everything runs locally. There is no account, and nothing is uploaded.
 4. On the Generate tab, open **Omnichar Character** and click **Install Omnichar Characters**. This
    installs [ComfyUI-Omnichar](https://github.com/omnichar/ComfyUI-Omnichar) into Swarm's ComfyUI backend.
 
+## Create a Character
+
+<img width="1600" alt="The Omnichar Characters tab with face and body references added" src="docs/characters-tab.png" />
+
+1. **Open the tab**: Click **Omnichar Characters** in Swarm's top bar.
+
+2. **Name it**: The name becomes the file name, so `Mira` is saved as `Models/characters/Mira.char`.
+
+3. **Describe it**: Write what stays the same in every image: face, hair, build and signature
+   clothes. Every model reads this text, and a LoRA trained later binds to it.
+
+4. **Add references**: Up to 3 images each for **Face**, **Body** and **Outfit** (PNG, JPEG or
+   WebP, 12 MB each). Face references carry the identity. A single clear face photo works; a body
+   and an outfit shot help with build and clothes. Click the cross on a thumbnail to remove it.
+
+5. **Pick a reference size**: 512 suits FLUX.2 klein. **Each model's own size** keeps more detail
+   in a bigger file.
+
+6. **Create**: Click **Create character**. It takes a few seconds and needs the
+   **Install Omnichar Characters** step above, because the file is built with the official
+   `omnichar-sdk` in Swarm's ComfyUI environment. Tick **Overwrite** to replace a character of the
+   same name.
+
+7. **Use it**: Click **Use on Generate tab** next to it under **Your characters**. Swarm switches to
+   the Generate tab with the character selected in the Omnichar Character group.
+
+The tab needs the `omnichar_create_character` permission, which power users have by default. This
+version stores references and the description. To give a character a trained LoRA, build it in
+Omnichar Studio, or apply the trained LoRA from Swarm's LoRA picker alongside the character.
+
 ## Where Characters Live
 
-Put `.char` files in `SwarmUI/Models/characters/`. The Character dropdown lists whatever is there.
+Put `.char` files in `SwarmUI/Models/characters/`, or create them in the Omnichar Characters tab.
+The Character dropdown lists whatever is there.
 
 To share one folder with Omnichar Studio, set Studio's `INLINE_CHARACTERS_DIR` to Swarm's
 `Models/characters` and both read the same files.
@@ -147,7 +179,10 @@ the LoRA:
   training channels.
 - Calls that take a server path or download from a URL are not exposed. The base-model download
   only fetches the trainer's own fixed list of files.
-- Uploads must be PNG, JPEG or WebP, up to 32 MB each.
+- Trainer uploads must be PNG, JPEG or WebP, up to 32 MB each.
+- Character references are checked twice: by file signature in Swarm, then decoded by Pillow, which
+  refuses anything over 64 megapixels. Swarm names every file it writes, so nothing from an upload
+  reaches a path, and a character can only be saved inside `Models/characters`.
 
 ## License
 

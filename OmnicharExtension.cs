@@ -6,7 +6,7 @@ using System.IO;
 
 namespace Omnichar.Swarm;
 
-/// <summary>Omnichar characters (.char) in the Generate tab, and LoRA training through Inline Core.</summary>
+/// <summary>Omnichar characters (.char) in the Generate tab, a tab to create them, and LoRA training through Inline Core.</summary>
 public class OmnicharExtension : Extension
 {
     public const string FeatureId = "omnichar";
@@ -16,6 +16,13 @@ public class OmnicharExtension : Extension
     public static PermInfo PermTrain = Permissions.Register(new("omnichar_train", "[Omnichar] Train LoRAs",
         "Allows this user to install and run the Omnichar trainer, which uses the GPU for long stretches.",
         PermissionDefault.POWERUSERS, Permissions.GroupControl, PermSafetyLevel.UNTESTED));
+
+    public static PermInfo PermCreate = Permissions.Register(new("omnichar_create_character", "[Omnichar] Create Characters",
+        "Allows this user to build .char files from uploaded images, which are saved into the shared Models/characters folder.",
+        PermissionDefault.POWERUSERS, Permissions.GroupControl, PermSafetyLevel.UNTESTED));
+
+    /// <summary>This extension's folder, where the character builder script lives.</summary>
+    public static string Folder;
 
     public override void OnPreInit()
     {
@@ -31,12 +38,14 @@ public class OmnicharExtension : Extension
 
     public override void OnInit()
     {
+        Folder = FilePath;
         InstallableFeatures.RegisterInstallableFeature(new("Omnichar Characters", FeatureId, NodePackUrl, "Omnichar",
             "This will install ComfyUI-Omnichar (GPLv3), which reads .char character files.\nDo you wish to install?"));
         ComfyUIBackendExtension.NodeToFeatureMap["OmnicharLoadCharacter"] = FeatureId;
         CharacterParams.Register();
         CharacterWorkflow.Register();
         TrainerAPI.Register();
+        CharacterCreatorAPI.Register();
     }
 
     public override void OnShutdown()
