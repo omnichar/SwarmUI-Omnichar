@@ -2,197 +2,160 @@
 
 # SwarmUI Omnichar
 
-**Consistent `.char` characters and LoRA training inside SwarmUI.**
+**The same character in every image, from a `.char` file, using SwarmUI's own features.**
 
-Official Omnichar extension for [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI). Create a
-character from a few photos, pick it on the Generate tab and get the same person in every image, or
-train a LoRA on your own GPU from a new Trainer tab. Reference images currently go to FLUX.2 dev and klein 9B / 4B, and the
-trainer covers Z-Image, FLUX.2 klein and Krea 2.
+Pick a character on the Generate tab and Swarm sends its reference images as prompt images, puts
+its description in your prompt, and applies its LoRA. No custom ComfyUI nodes, no account, nothing
+uploaded: it all runs on your GPU, for free.
 
-[**Install**](#installation) ·
-[**Omnichar Studio**](https://github.com/omnichar/OmniChar) ·
-[**ComfyUI nodes**](https://github.com/omnichar/ComfyUI-Omnichar) ·
-[**Try it in your browser**](https://cloud.omnichar.org) ·
-[**How licensing works?**](https://www.omnichar.org/licensing)
-
-[![Website][website-shield]][website-url]
 [![License: MIT][license-shield]][license-url]
 [![SwarmUI extension][swarm-shield]][swarm-url]
-<br>
-[![Discord][discord-shield]][discord-url]
-[![Reddit][reddit-shield]][reddit-url]
 
 <img width="1600" alt="A character selected on SwarmUI's Generate tab" src="docs/generate-tab.png" />
 
 </div>
 
-[website-shield]: https://img.shields.io/badge/Website-omnichar.org-blue?style=flat
-[website-url]: https://omnichar.org
 [license-shield]: https://img.shields.io/badge/License-MIT-blue?style=flat
 [license-url]: LICENSE
 [swarm-shield]: https://img.shields.io/badge/SwarmUI-extension-blue?style=flat
 [swarm-url]: https://github.com/mcmonkeyprojects/SwarmUI
-[discord-shield]: https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&logoColor=white&style=flat
-[discord-url]: https://discord.gg/cSUS88VdY9
-[reddit-shield]: https://img.shields.io/badge/Reddit-r%2Fomnichar-FF4500?logo=reddit&logoColor=white&style=flat
-[reddit-url]: https://www.reddit.com/r/omnichar/
 
-A `.char` holds a character's reference images, its locked description, and often a trained LoRA.
-Build one right here in the Omnichar Characters tab, in [Omnichar Studio](https://omnichar.org) on
-your own GPU, in [Omnichar Cloud](https://cloud.omnichar.org), or with the
-[ComfyUI nodes](https://github.com/omnichar/ComfyUI-Omnichar). Every one of them works in Swarm.
-Everything runs locally. There is no account, and nothing is uploaded.
-
-## Features
-
-- **Create Characters**: Build a `.char` from face, body and outfit photos plus a description
-- **Character Picker**: Choose a `.char` from a dropdown on the Generate tab
-- **Locked Description**: The character's description goes into your prompt
-- **Reference Images**: Sent as reference latents on FLUX.2, in the order the prompt addresses them
-- **Trained LoRA**: Applied automatically when the character has one for the model you picked
-- **Trainer Tab**: Build a dataset, auto-caption it and train a LoRA on your own GPU
-- **Base Models**: The trainer downloads the base weights it needs with one click
-- **Checkpoints**: Export any saved step mid-run, straight into Swarm's LoRA picker
-- **GPU Hand-off**: Swarm frees its ComfyUI VRAM before a training run starts
-
-## Requirements
-
-- SwarmUI with its ComfyUI backend
-- An NVIDIA GPU
-- Python 3.10+ on PATH (for the trainer only)
+A `.char` is a zip holding a character's reference images (face, body, outfit), a description,
+and optionally a trained LoRA. Create one in this extension's **Omnichar Characters** tab, or
+bring one from [Omnichar Studio](https://github.com/omnichar/OmniChar).
 
 ## Installation
 
-1. Go to Swarm's extensions folder:
-   ```bash
-   cd SwarmUI/src/Extensions
-   ```
+```bash
+cd SwarmUI/src/Extensions
+git clone https://github.com/omnichar/SwarmUI-Omnichar
+```
 
-2. Clone this repository:
-   ```bash
-   git clone https://github.com/omnichar/SwarmUI-Omnichar
-   ```
+Then rebuild Swarm by running its update script, or launching with `launch-dev`. There is nothing
+else to install to use characters.
 
-3. Rebuild Swarm by running its update script, or launching with `launch-dev`
+## Use a Character
 
-4. On the Generate tab, open **Omnichar Character** and click **Install Omnichar Characters**. This
-   installs [ComfyUI-Omnichar](https://github.com/omnichar/ComfyUI-Omnichar) into Swarm's ComfyUI backend.
-
-## Create a Character
-
-<img width="1600" alt="The Omnichar Characters tab with face and body references added" src="docs/characters-tab.png" />
-
-1. **Open the tab**: Click **Omnichar Characters** in Swarm's top bar.
-
-2. **Name it**: The name becomes the file name, so `Mira` is saved as `Models/characters/Mira.char`.
-
-3. **Describe it**: Write what stays the same in every image: face, hair, build and signature
-   clothes. Every model reads this text, and a LoRA trained later binds to it.
-
-4. **Add references**: Up to 3 images each for **Face**, **Body** and **Outfit** (PNG, JPEG or
-   WebP, 12 MB each). Face references carry the identity. A single clear face photo works; a body
-   and an outfit shot help with build and clothes. Click the cross on a thumbnail to remove it.
-
-5. **Pick a reference size**: 512 suits FLUX.2 klein. **Each model's own size** keeps more detail
-   in a bigger file.
-
-6. **Create**: Click **Create character**. It takes a few seconds and needs the
-   **Install Omnichar Characters** step above, because the file is built with the official
-   `omnichar-sdk` in Swarm's ComfyUI environment. Tick **Overwrite** to replace a character of the
-   same name.
-
-7. **Use it**: Click **Use on Generate tab** next to it under **Your characters**. Swarm switches to
-   the Generate tab with the character selected in the Omnichar Character group.
-
-The tab needs the `omnichar_create_character` permission, which power users have by default. This
-version stores references and the description. To give a character a trained LoRA, build it in
-Omnichar Studio, or apply the trained LoRA from Swarm's LoRA picker alongside the character.
-
-## Where Characters Live
-
-Put `.char` files in `SwarmUI/Models/characters/`, or create them in the Omnichar Characters tab.
-The Character dropdown lists whatever is there.
-
-To share one folder with Omnichar Studio, set Studio's `INLINE_CHARACTERS_DIR` to Swarm's
-`Models/characters` and both read the same files.
-
-## Parameters
+1. Put `.char` files in `SwarmUI/Models/characters/`, or create one (below).
+2. On the Generate tab, turn on the **Omnichar Character** group and pick the character.
+3. Write your prompt as usual, for example `reading a book in a cozy cafe by the window`.
 
 <img width="394" alt="The Omnichar Character parameter group" src="docs/character-params.png" />
 
 | Parameter | What it does |
 | --- | --- |
 | Omnichar Character | The `.char` file to use. |
-| Character LoRA | **Auto** applies the character's LoRA when the file has one. **Off** never applies it. |
-| Character LoRA Strength | Set to -1 to use the strength saved in the character. |
-| Character References | **Auto** sends reference images on FLUX.2 (dev, klein 4B and 9B). Other models get the description and LoRA only. |
-| Character Max References | Caps the number of reference images. Set to 0 for no cap. |
+| Character References | **Auto** adds the character's references to Swarm's prompt images on models that take references. **Off** sends the description only. |
+| Character LoRA | **Auto** applies the character's LoRA when it has one for this model family. **Off** never applies it. |
+| Character LoRA Strength | -1 uses the strength saved in the character. |
+| Character Max References | Caps the character's reference images. 0 uses the model's own limit. |
 
-The same four seeds on FLUX.2 klein 4B, without a character and with `mira.char`:
+## How It Works
 
-<img width="1330" alt="The same seeds with and without a character" src="docs/consistency.jpg" />
+Before Swarm builds the workflow, the extension reads the `.char` and fills in ordinary Swarm
+parameters:
 
-### Limits
+- **Prompt images**: the character's references are added after any images you dropped into the
+  prompt yourself, so your images keep their numbers. Swarm's workflow turns them into references
+  the same way it does for images you add by hand.
+- **Prompt**: a line naming those positions goes in front of your prompt, for example
+  `Images 2 and 3 show Mira, the same character in every image.`, followed by the description. The
+  numbering starts after your own images. The text matches `omnichar-sdk` byte for byte; see
+  [tests](tests/CharacterPromptCheck).
+- **LoRA**: if the character carries a LoRA for this model family, it is unpacked once into
+  `Models/Lora/Omnichar/characters/` (checksum verified) and added to Swarm's LoRA list next to any
+  LoRAs you picked.
 
-- The character applies to the base generation. The refiner, regional prompts and `<segment>`
-  prompts do not get it.
-- Remote ComfyUI backends (API-by-URL) need the same `.char` file in their own `models/characters`.
-- For anything else, use the Omnichar nodes directly in the Comfy Workflow tab.
+The Comfy Workflow tab's generated workflow shows the same thing, built from stock nodes.
 
-### Licensed characters
+### Supported models
 
-Enter the license once, using the Omnichar license button in the Comfy Workflow tab. The extension
-never puts a license key into a workflow, because Swarm writes workflows to its debug log.
+| Model family | References | Max images (yours + character's) | Character LoRA |
+| --- | --- | --- | --- |
+| FLUX.2 dev, klein 4B, klein 9B | Reference latents | 4 | When the file has one for that model |
+| Qwen Image Edit Plus (2509) | Image-edit text encoder + reference latents | 3 | No |
+| Qwen Image Edit | Image-edit text encoder | 1 | No |
+| Flux.1 Kontext dev | Reference latents | 2 | No |
+| Krea 2, Z-Image | Description only | 0 | When the file has one for that model |
+| Anything else | Description only | 0 | No |
 
-## Trainer
+On Kontext and Qwen Edit, an init image you are editing stays image 1 and the character fills the
+remaining slots. If Swarm does not recognise a Kontext or Qwen Edit file, set its architecture with
+**Edit Metadata** on the model.
 
-The Omnichar Trainer tab needs the `omnichar_train` permission, which power users have by default.
+### Test results
 
-1. **Install trainer**: Creates a Python venv in `dlbackend/omnichar` and installs
-   `omnichar-core[all]`. The download is several GB.
+Run on SwarmUI 0.9.8.4 with no custom nodes installed. The generated workflow for each family:
 
-2. **Start trainer**: Runs Omnichar's engine on a random port, bound to `127.0.0.1` only.
+| Model | What the character added to the workflow |
+| --- | --- |
+| FLUX.2 klein 4B | 2 prompt images → 2 `ReferenceLatent` |
+| Qwen Image Edit Plus (2509) | 2 prompt images → `TextEncodeQwenImageEditPlus` + `ReferenceLatent` |
+| Flux.1 Kontext dev | 2 prompt images → 2 `ReferenceLatent` |
 
-3. **Dataset**: Create one and add 10 to 30 images. Then auto-caption them, or write the captions
-   yourself.
+Same prompt (`reading a book in a cozy cafe by the window, candid photo`) and seeds, without a
+character (top row) and with the fictional `mira.char` (bottom row). The reference images are on
+the left.
 
-4. **Train**: Pick a model (Z-Image, FLUX.2 klein or Krea 2). If its base weights are missing,
-   click **Download base model**. Then click **Start training**.
+**FLUX.2 klein 4B**, 4 steps:
 
-<img width="1600" alt="The Omnichar Trainer tab after a finished run" src="docs/trainer-tab.png" />
+<img width="1200" alt="FLUX.2 klein 4B with and without mira.char" src="docs/results-flux2-klein.jpg" />
 
-Results land in `Models/Lora/Omnichar`, and the model list refreshes when a run finishes. Avoid
-generating in Swarm while a run is going, because both need the GPU.
+**Qwen Image Edit Plus (2509)**, 20 steps:
 
-Base model weights download into `dlbackend/omnichar/models`. Weights already in Swarm's model
-folders are picked up when their layout matches.
+<img width="1200" alt="Qwen Image Edit Plus with and without mira.char" src="docs/results-qwen-edit.jpg" />
 
-A 300-step FLUX.2 klein run on 26 skin-texture images, same seeds without (top) and with (bottom)
-the LoRA:
+**Flux.1 Kontext dev**, 20 steps:
 
-<img width="768" alt="The same seeds without and with the trained LoRA" src="docs/trained-lora.jpg" />
+<img width="1200" alt="Flux.1 Kontext dev with and without mira.char" src="docs/results-kontext.jpg" />
+
+**Your images keep their numbers.** A dog photo dropped into the prompt stays Image 1, and the
+character becomes Images 2 and 3: `she walks the dog from Image 1 through a city park in autumn`.
+Klein drew the dog twice at this seed; the numbering held on both models.
+
+<img width="900" alt="A user image kept as Image 1 next to the character" src="docs/results-numbering.jpg" />
+
+## Create a Character
+
+<img width="1600" alt="The Omnichar Characters tab with face and body references added" src="docs/characters-tab.png" />
+
+1. **Install the builder once**: the tab shows **Install character builder** if it is missing. It
+   installs [`omnichar-sdk`](https://pypi.org/project/omnichar-sdk/), the format's small
+   pure-Python writer (Apache-2.0), into Swarm's Python, and needs Swarm's
+   `install_features` permission.
+2. **Name it**: `Mira` is saved as `Models/characters/Mira.char`.
+3. **Describe it**: what stays the same in every image, such as face, hair, build and signature
+   clothes.
+4. **Add references**: up to 3 each for **Face**, **Body** and **Outfit** (PNG, JPEG or WebP,
+   12 MB each). One clear face photo works; body and outfit shots help with build and clothes.
+5. **Create**, then **Use on Generate tab** to switch over with the character selected.
+
+The tab needs the `omnichar_create_character` permission, which power users have by default.
+Characters made here hold references and a description. A LoRA can be applied from Swarm's LoRA
+picker alongside the character.
+
+## Limits
+
+- **Licensed characters are refused.** A `.char` that carries a license needs an online check this
+  extension does not run, so it stops with a message instead of generating. Use those in Omnichar
+  Studio or with the [ComfyUI nodes](https://github.com/omnichar/ComfyUI-Omnichar).
+- The character applies to the main generation. Regional prompts and `<segment>` prompts do not
+  get it.
+- To train LoRAs inside Swarm, see the separate
+  [SwarmUI Omnichar Trainer](https://github.com/omnichar/SwarmUI-Omnichar-Trainer) extension.
 
 ## Security
 
-- The trainer listens on `127.0.0.1` only. The browser never talks to it directly: every call goes
-  through Swarm, is checked against your Swarm permissions, and is limited to a fixed list of
-  training channels.
-- Calls that take a server path or download from a URL are not exposed. The base-model download
-  only fetches the trainer's own fixed list of files.
-- Trainer uploads must be PNG, JPEG or WebP, up to 32 MB each.
-- Character references are checked twice: by file signature in Swarm, then decoded by Pillow, which
-  refuses anything over 64 megapixels. Swarm names every file it writes, so nothing from an upload
-  reaches a path, and a character can only be saved inside `Models/characters`.
+- A `.char` is opened read-only with `omnichar-sdk`'s limits: file count, per-file and total size,
+  compression ratio, no symbolic links, no nested archives, and a capped manifest. References and
+  the LoRA are checked against the checksums in the manifest.
+- Only top-level files in `Models/characters` can be picked, and nothing in a `.char` can name a
+  path. Angle brackets in a character's name or description are neutralised, so a file cannot
+  inject Swarm prompt syntax such as `<lora:...>`.
+- The extension makes no network calls. Installing the builder runs `pip` once, on request.
+- Uploads to the Characters tab are checked by file signature in Swarm, then decoded by Pillow,
+  which refuses anything over 64 megapixels. Swarm names every file it writes.
 
 ## License
 
-MIT. [ComfyUI-Omnichar](https://github.com/omnichar/ComfyUI-Omnichar), which this extension
-installs, is GPL-3.0-or-later.
-
-## Links
-
-- [Omnichar Studio](https://omnichar.org)
-- [Omnichar Cloud](https://cloud.omnichar.org)
-- [ComfyUI Omnichar](https://github.com/omnichar/ComfyUI-Omnichar)
-- [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI)
-- [Report an issue](https://github.com/omnichar/SwarmUI-Omnichar/issues)
+MIT.

@@ -1,0 +1,175 @@
+using SwarmUI.Core;
+using SwarmUI.Media;
+using SwarmUI.Text2Image;
+using SwarmUI.Utils;
+using System.IO;
+
+namespace Omnichar.Swarm;
+
+/// <summary>Applies a character through Swarm's own features: prompt text, PromptImages and the LoRA list. No custom ComfyUI nodes.</summary>
+public static class CharacterRouting
+{
+    /// <summary>How a model family takes references, and which character LoRAs fit it.</summary>
+    public record class Family(string Label, int MaxImages, string[] LoraArchs, bool EditsInitImage);
+
+    /// <summary>Under Models/Lora, where a character's LoRA is unpacked so Swarm's LoRA loader can use it.</summary>
+    public const string LoraSubfolder = "Omnichar/characters";
+
+    const string AppliedKey = "omnichar_character";
+
+    static readonly object ExtractLock = new();
+
+    /// <summary>A special parameter handler rather than PreGenerateEvent, so the Comfy Workflow tab's generated workflow shows the character too.</summary>
+    public static void Register()
+    {
+        T2IParamInput.SpecialParameterHandlers.Add(Apply);
+    }
+
+    /// <summary>Families where Swarm's workflow turns PromptImages into references; anywhere else they would mean ReVision or unCLIP.</summary>
+    public static Family FamilyOf(T2IModel model)
+    {
+        string clazz = model?.ModelClass?.ID ?? "";
+        string compat = model?.ModelClass?.CompatClass?.ID ?? "";
+        return compat switch
+        {
+            "flux-2-klein-4b" => new("FLUX.2 klein 4B", 4, ["flux2-klein", "flux2"], false),
+            "flux-2-klein-9b" => new("FLUX.2 klein 9B", 4, ["flux2-klein-9b"], false),
+            "flux-2" => new("FLUX.2 dev", 4, ["flux2-dev"], false),
+            // Qwen Image Edit Plus encodes up to three images with the prompt; plain Edit only reads the first.
+            _ when clazz.StartsWith("qwen-image-edit-plus") => new("Qwen Image Edit Plus", 3, [], true),
+            _ when clazz.StartsWith("qwen-image-edit") => new("Qwen Image Edit", 1, [], true),
+            _ when clazz.EndsWith("/kontext") => new("Flux.1 Kontext", 2, [], true),
+            "krea-2" => new("Krea 2", 0, ["krea2"], false),
+            "z-image" => new("Z-Image", 0, ["z-image"], false),
+            _ => new(compat, 0, [], false)
+        };
+    }
+
+    public static void Apply(T2IParamInput input)
+    {
+        if (!input.TryGet(CharacterParams.Character, out string fileName) || string.IsNullOrWhiteSpace(fileName) || input.ExtraMeta.ContainsKey(AppliedKey))
+        {
+            return;
+        }
+        using CharFile character = CharFile.Open(fileName);
+        if (character.IsLicensed)
+        {
+            // Native routing would skip the license check, so these files are refused rather than generated unchecked.
+            throw new SwarmUserErrorException($"{fileName} is a licensed character. This extension does not support licensed characters yet; use it in Omnichar Studio or with the ComfyUI-Omnichar nodes.");
+        }
+        Family family = FamilyOf(input.Get(T2IParamTypes.Model));
+        List<Image> images = [.. input.Get(T2IParamTypes.PromptImages, [])];
+        // On an edit model the init image is the picture being edited; once PromptImages exist Swarm stops using it as a reference, so it goes first explicitly.
+        if (family.EditsInitImage && images.Count == 0 && input.TryGet(T2IParamTypes.InitImage, out Image init) && init is not null)
+        {
+            images.Add(init);
+        }
+        int userImages = images.Count;
+        List<CharFile.Reference> refs = [];
+        if (input.Get(CharacterParams.References, "Auto") == "Auto" && family.MaxImages > 0)
+        {
+            int room = family.MaxImages - userImages;
+            int cap = input.Get(CharacterParams.MaxReferences, 0);
+            if (cap > 0)
+            {
+                room = Math.Min(room, cap);
+            }
+            List<CharFile.Reference> all = character.References();
+            refs = room > 0 ? CharacterPrompt.FitRoles(all, r => r.Role, room) : [];
+            if (all.Count > 0 && refs.Count < all.Count)
+            {
+                Logs.Debug($"[Omnichar] {family.Label} takes {family.MaxImages} images; sending {refs.Count} of {fileName}'s {all.Count} references after {userImages} of yours.");
+            }
+        }
+        if (refs.Count > 0)
+        {
+            images.AddRange(refs.Select(r => new Image(r.Bytes, MediaTypeOf(r.Bytes))));
+            input.Set(T2IParamTypes.PromptImages, images);
+        }
+        // Angle brackets are Swarm prompt syntax; a character file must not be able to inject a <lora:> or <segment:> tag.
+        string name = Unbracket(character.Name);
+        string description = Unbracket(character.Description);
+        string prefix = CharacterPrompt.Prefix(name, description, [.. refs.Select(r => r.Role)], userImages + 1);
+        input.Set(T2IParamTypes.Prompt, prefix + input.Get(T2IParamTypes.Prompt, ""));
+        string lora = input.Get(CharacterParams.UseLora, "Auto") == "Auto" ? AddLora(input, character, family) : null;
+        input.ExtraMeta[AppliedKey] = fileName;
+        input.ExtraMeta["omnichar_references"] = refs.Count;
+        if (lora is not null)
+        {
+            input.ExtraMeta["omnichar_lora"] = lora;
+        }
+    }
+
+    static string Unbracket(string text)
+    {
+        return text.Replace('<', '(').Replace('>', ')');
+    }
+
+    static MediaType MediaTypeOf(byte[] b)
+    {
+        return b[0] == 0x89 ? MediaType.ImagePng : b[0] == 0xFF ? MediaType.ImageJpg : MediaType.ImageWebp;
+    }
+
+    /// <summary>Unpacks the LoRA for this family once, registers it with Swarm's LoRA list, and adds it to this generation.</summary>
+    static string AddLora(T2IParamInput input, CharFile character, Family family)
+    {
+        string arch = character.LoraArchs().FirstOrDefault(family.LoraArchs.Contains);
+        CharFile.LoraPayload payload = arch is null ? null : character.Lora(arch);
+        if (payload is null)
+        {
+            return null;
+        }
+        // The checksum names the unpacked file, so anything but 64 hex digits could steer the path.
+        if (!System.Text.RegularExpressions.Regex.IsMatch(payload.Sha256, "^[0-9a-fA-F]{64}$"))
+        {
+            Logs.Warning($"[Omnichar] {character.FileName}'s {arch} LoRA has no valid checksum, so it is not applied.");
+            return null;
+        }
+        T2IModelHandler handler = Program.T2IModelSets["LoRA"];
+        string root = handler.FolderPaths.FirstOrDefault() ?? throw new SwarmUserErrorException("Swarm has no LoRA folder configured.");
+        string stem = Utilities.StrictFilenameClean(Path.GetFileNameWithoutExtension(character.FileName)).Replace('/', '_');
+        string name = $"{LoraSubfolder}/{stem}-{arch}-{payload.Sha256[..12].ToLowerInvariant()}";
+        string path = Path.GetFullPath(Path.Combine(root, $"{name}.safetensors"));
+        if (!path.StartsWith(Path.GetFullPath(Path.Combine(root, LoraSubfolder)) + Path.DirectorySeparatorChar))
+        {
+            throw new SwarmUserErrorException($"{character.FileName} names a LoRA outside the LoRA folder.");
+        }
+        lock (ExtractLock)
+        {
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                character.ExtractLora(payload, path);
+            }
+            if (!handler.Models.ContainsKey($"{name}.safetensors"))
+            {
+                handler.AddAllFromFolder(root, LoraSubfolder, handler.Models);
+            }
+        }
+        double strength = input.Get(CharacterParams.LoraStrength, -1);
+        if (strength < 0)
+        {
+            strength = payload.Strength;
+        }
+        List<string> loras = [.. input.Get(T2IParamTypes.Loras, [])];
+        List<string> weights = [.. input.Get(T2IParamTypes.LoraWeights, [])];
+        while (weights.Count < loras.Count)
+        {
+            weights.Add("1");
+        }
+        loras.Add(name);
+        weights.Add($"{strength}");
+        input.Set(T2IParamTypes.Loras, loras);
+        input.Set(T2IParamTypes.LoraWeights, weights);
+        if (input.TryGet(T2IParamTypes.LoraTencWeights, out List<string> tenc))
+        {
+            input.Set(T2IParamTypes.LoraTencWeights, [.. tenc, $"{strength}"]);
+        }
+        if (input.TryGet(T2IParamTypes.LoraSectionConfinement, out List<string> confinements))
+        {
+            // -1 is the global scope, which is what a missing confinement list means.
+            input.Set(T2IParamTypes.LoraSectionConfinement, [.. confinements, "-1"]);
+        }
+        return name;
+    }
+}

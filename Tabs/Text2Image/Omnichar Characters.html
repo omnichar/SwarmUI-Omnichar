@@ -2,6 +2,10 @@
     <section class="omnichar-card">
         <h3>Create a character</h3>
         <p class="omnichar-hint">Builds a <code>.char</code> from a few reference images and a description, and saves it to <code>Models/characters</code>. Pick it afterwards in the Generate tab's Omnichar Character group.</p>
+        <div class="omnichar-row">
+            <span>Character builder: <b id="omnichar_builder_state">checking...</b></span>
+            <button class="basic-button" id="omnichar_builder_install" style="display:none" onclick="omnicharCreator.installBuilder()">Install character builder</button>
+        </div>
         <div class="omnichar-grid">
             <label>Name <input type="text" id="omnichar_char_name" maxlength="80" placeholder="Mira"></label>
             <label>Reference size

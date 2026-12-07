@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""Builds a .char with omnichar-sdk, the format's own writer, from a spec SwarmUI wrote to a temp folder."""
+"""Builds a .char with omnichar-sdk, the format's own writer, from a spec SwarmUI wrote to a temp folder; --check and --install manage the SDK."""
 
 import json
+import subprocess
 import sys
 import warnings
 from pathlib import Path
@@ -37,11 +38,41 @@ def build(spec: dict) -> dict:
     return {"ok": True, "references": len(pairs)}
 
 
+#: Pinned to the format version this extension reads; a newer SDK could write files it does not understand.
+SDK_REQUIREMENT = "omnichar-sdk>=0.1.2,<0.2"
+
+
+def check() -> dict:
+    from importlib.metadata import version
+
+    import omnichar_sdk  # noqa: F401 - importing is the check
+    import PIL  # noqa: F401
+
+    return {"ok": True, "version": version("omnichar-sdk")}
+
+
+def install() -> dict:
+    done = subprocess.run(
+        [sys.executable, "-m", "pip", "install", SDK_REQUIREMENT, "Pillow>=10.0"],
+        capture_output=True,
+        text=True,
+        timeout=540,
+    )
+    if done.returncode != 0:
+        return {"ok": False, "error": "pip could not install omnichar-sdk: " + (done.stderr.strip().splitlines() or ["no output"])[-1]}
+    return {"ok": True}
+
+
 def main() -> None:
     try:
-        result = build(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
+        if sys.argv[1] == "--check":
+            result = check()
+        elif sys.argv[1] == "--install":
+            result = install()
+        else:
+            result = build(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
     except ImportError:
-        result = {"ok": False, "error": "omnichar-sdk is missing. Click Install Omnichar Characters on the Generate tab first."}
+        result = {"ok": False, "error": "omnichar-sdk is not installed. Click Install character builder in the Omnichar Characters tab."}
     except Exception as error:  # noqa: BLE001 - every failure goes back to Swarm as a message, not a traceback
         result = {"ok": False, "error": str(error) or type(error).__name__}
     print(json.dumps(result))

@@ -9,11 +9,9 @@ using System.IO;
 
 namespace Omnichar.Swarm;
 
-/// <summary>The Omnichar Characters tab: builds a .char from uploaded references with omnichar-sdk in ComfyUI's Python.</summary>
+/// <summary>The Omnichar Characters tab: builds a .char from uploaded references with omnichar-sdk, the format's own writer, in Swarm's Python.</summary>
 public static class CharacterCreatorAPI
 {
-    public static readonly string[] Roles = ["face", "body", "cloth"];
-
     public const int MaxPerRole = 3;
 
     public const int MaxImageBytes = 12 * 1024 * 1024;
@@ -30,6 +28,30 @@ public static class CharacterCreatorAPI
     {
         API.RegisterAPICall(OmnicharListCharacters, false, OmnicharExtension.PermCreate);
         API.RegisterAPICall(OmnicharCreateCharacter, true, OmnicharExtension.PermCreate);
+        API.RegisterAPICall(OmnicharBuilderStatus, false, OmnicharExtension.PermCreate);
+        // Installing a package is Swarm's own install permission, not the character one.
+        API.RegisterAPICall(OmnicharInstallBuilder, true, Permissions.InstallFeatures);
+    }
+
+    public static async Task<JObject> OmnicharBuilderStatus(Session session)
+    {
+        JObject result = await RunScript(["--check"], TimeSpan.FromSeconds(60));
+        return new JObject() { ["installed"] = result["ok"]?.Value<bool>() == true, ["version"] = result["version"], ["error"] = result["error"] };
+    }
+
+    public static async Task<JObject> OmnicharInstallBuilder(Session session)
+    {
+        Logs.Info($"[Omnichar] User {session.User.UserID} is installing omnichar-sdk for the character builder.");
+        await BuildLock.WaitAsync();
+        try
+        {
+            JObject result = await RunScript(["--install"], TimeSpan.FromMinutes(10));
+            return result["ok"]?.Value<bool>() == true ? new JObject() { ["success"] = true } : new JObject() { ["error"] = result["error"]?.ToString() ?? "Installing omnichar-sdk failed." };
+        }
+        finally
+        {
+            BuildLock.Release();
+        }
     }
 
     public static async Task<JObject> OmnicharListCharacters(Session session)
@@ -88,7 +110,7 @@ public static class CharacterCreatorAPI
             JObject spec = new() { ["name"] = name.Trim(), ["description"] = description ?? "", ["resolution"] = resolution, ["images"] = entries, ["output"] = output };
             string specPath = Path.Combine(work, "spec.json");
             await File.WriteAllTextAsync(specPath, spec.ToString());
-            JObject result = await RunBuilder(specPath);
+            JObject result = await RunScript([specPath], TimeSpan.FromMinutes(3));
             if (result["ok"]?.Value<bool>() != true)
             {
                 return new JObject() { ["error"] = result["error"]?.ToString() ?? "The character could not be built." };
@@ -121,7 +143,7 @@ public static class CharacterCreatorAPI
         foreach (JToken item in parsed)
         {
             string role = item["role"]?.ToString();
-            if (!Roles.Contains(role))
+            if (!CharacterPrompt.Roles.Contains(role))
             {
                 throw new SwarmUserErrorException("Each reference must be a face, body or outfit image.");
             }
@@ -145,7 +167,7 @@ public static class CharacterCreatorAPI
             {
                 throw new SwarmUserErrorException("A reference is not valid image data.");
             }
-            if (!LooksLikeImage(bytes))
+            if (!CharFile.LooksLikeImage(bytes))
             {
                 throw new SwarmUserErrorException("References must be PNG, JPEG or WebP images.");
             }
@@ -163,23 +185,15 @@ public static class CharacterCreatorAPI
         return refs;
     }
 
-    /// <summary>Magic bytes only; the builder decodes each image again and refuses anything Pillow does not read as one of these.</summary>
-    static bool LooksLikeImage(byte[] b)
-    {
-        bool png = b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
-        bool jpeg = b.Length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
-        bool webp = b.Length > 12 && b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50;
-        return png || jpeg || webp;
-    }
-
-    static async Task<JObject> RunBuilder(string specPath)
+    /// <summary>Runs the builder script with the Python Swarm picks for generic scripts, so check, install and build all see the same packages.</summary>
+    static async Task<JObject> RunScript(string[] args, TimeSpan limit)
     {
         string script = Path.GetFullPath(Path.Combine(OmnicharExtension.Folder, "Scripts", "create_character.py"));
-        Process process = PythonLaunchHelper.LaunchGeneric(script, false, [specPath]);
+        Process process = PythonLaunchHelper.LaunchGeneric(script, false, args);
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();
         Task<string> stderr = process.StandardError.ReadToEndAsync();
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(Program.GlobalProgramCancel);
-        timeout.CancelAfter(TimeSpan.FromMinutes(3));
+        timeout.CancelAfter(limit);
         try
         {
             await process.WaitForExitAsync(timeout.Token);
@@ -187,7 +201,7 @@ public static class CharacterCreatorAPI
         catch (OperationCanceledException)
         {
             try { process.Kill(true); } catch (InvalidOperationException) { }
-            return new JObject() { ["ok"] = false, ["error"] = "Building the character took too long." };
+            return new JObject() { ["ok"] = false, ["error"] = "The character builder took too long." };
         }
         string line = (await stdout).Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "";
         try
