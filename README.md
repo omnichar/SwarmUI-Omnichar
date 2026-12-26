@@ -78,8 +78,11 @@ The Comfy Workflow tab's generated workflow shows the same thing, built from sto
 | Qwen Image Edit | Image-edit text encoder | 1 | No |
 | Flux.1 Kontext dev | Reference latents | 2 | No |
 | Flux.1 dev | Description only | 0 | When the file has one for that model |
-| Krea 2, Z-Image, MOSS Image, MiniMax H3 | Description only | 0 | When the file has one for that model |
+| Krea 2, Z-Image, MOSS Image, Qwen Image 2.1, MiniMax H3 | Description only | 0 | When the file has one for that model |
 | Anything else | Description only | 0 | No |
+
+Qwen Image 2.1 is under the [Qwen Research License](https://huggingface.co/Qwen/Qwen-Image-2.1)
+(non-commercial). Built with Qwen.
 
 On Kontext and Qwen Edit, an init image you are editing stays image 1 and the character fills the
 remaining slots. With a mask, Swarm references the masked region instead, so the character goes in

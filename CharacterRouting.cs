@@ -48,6 +48,7 @@ public static class CharacterRouting
             "krea-2" => new("Krea 2", 0, ["krea2"], false),
             "z-image" => new("Z-Image", 0, ["z-image"], false),
             "moss-image" => new("MOSS Image", 0, ["moss-image"], false),
+            "qwen-image-2.1" => new("Qwen Image 2.1", 0, ["qwen-image-2.1"], false),
             "minimax-h3" or "minimax-h3-image" => new("MiniMax H3", 0, ["minimax-h3"], false),
             _ => new(compat, 0, [], false)
         };
